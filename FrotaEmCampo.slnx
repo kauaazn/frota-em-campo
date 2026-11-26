@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FrotaEmCampo.Api/FrotaEmCampo.Api.csproj" />
+    <Project Path="src/FrotaEmCampo.Domain/FrotaEmCampo.Domain.csproj" />
+    <Project Path="src/FrotaEmCampo.Infrastructure/FrotaEmCampo.Infrastructure.csproj" />
+    <Project Path="src/FrotaEmCampo.Ingestion/FrotaEmCampo.Ingestion.csproj" />
+    <Project Path="src/FrotaEmCampo.Simulator/FrotaEmCampo.Simulator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FrotaEmCampo.Tests/FrotaEmCampo.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+## .NET
+bin/
+obj/
+*.user
+.vs/
+*.received.*
+
+## Logs
+*.log
+
+## Docker
+*.pid
+
+## OS
+.DS_Store
+
+## Simulator buffer (runtime state, not source)
+**/simulator-buffer/
