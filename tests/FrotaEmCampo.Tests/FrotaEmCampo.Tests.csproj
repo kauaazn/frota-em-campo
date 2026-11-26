@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\FrotaEmCampo.Domain\FrotaEmCampo.Domain.csproj" />
     <ProjectReference Include="..\..\src\FrotaEmCampo.Infrastructure\FrotaEmCampo.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\FrotaEmCampo.Ingestion\FrotaEmCampo.Ingestion.csproj" />
+    <ProjectReference Include="..\..\src\FrotaEmCampo.Simulator\FrotaEmCampo.Simulator.csproj" />
   </ItemGroup>
 
 </Project>
