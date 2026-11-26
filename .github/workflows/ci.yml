@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore
+        run: dotnet restore FrotaEmCampo.sln
+
+      - name: Build
+        run: dotnet build FrotaEmCampo.sln --no-restore --configuration Release
+
+      # Docker is pre-installed on GitHub-hosted runners, so the Testcontainers-backed
+      # tests (real Postgres/Redis) run here in addition to the pure unit tests; the
+      # same suite skips those automatically on a machine without Docker.
+      - name: Test
+        run: dotnet test FrotaEmCampo.sln --no-build --configuration Release --logger "trx;LogFileName=test-results.trx"
+
+      - name: Publish test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: "**/TestResults/*.trx"
