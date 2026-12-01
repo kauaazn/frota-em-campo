@@ -3,8 +3,7 @@
 Plataforma de telemetria de frota (caminhões, escavadeiras, pás carregadeiras) pensada para o
 cenário de mineração/florestal/agro: máquinas que passam boa parte do tempo **sem sinal**.
 
-Projeto de portfólio para uma vaga de Desenvolvedor Backend .NET, construído com .NET 10,
-PostgreSQL, RabbitMQ, Redis e Docker.
+Construído com .NET 10, PostgreSQL, RabbitMQ, Redis e Docker.
 
 ## O problema
 
