@@ -13,14 +13,20 @@ public class AlertsQueryService : IAlertsQueryService
         _fuelAlertRepository = fuelAlertRepository;
     }
 
-    public async Task<IReadOnlyList<AlertDto>> GetAsync(
+    public async Task<PagedResponseDto<AlertDto>> GetPagedAsync(
         Guid? machineId,
         DateTime? fromUtc,
         DateTime? toUtc,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken = default)
     {
-        var alerts = await _fuelAlertRepository.GetAsync(machineId, fromUtc, toUtc, cancellationToken);
-        return alerts.Select(ToDto).ToList();
+        var paged = await _fuelAlertRepository.GetPagedAsync(machineId, fromUtc, toUtc, page, pageSize, cancellationToken);
+        return new PagedResponseDto<AlertDto>(
+            paged.Items.Select(ToDto).ToList(),
+            paged.Page,
+            paged.PageSize,
+            paged.TotalCount);
     }
 
     private static AlertDto ToDto(FuelAlert alert) => new(

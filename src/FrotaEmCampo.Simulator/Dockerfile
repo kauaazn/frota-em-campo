@@ -15,4 +15,5 @@ RUN dotnet publish "src/FrotaEmCampo.Simulator/FrotaEmCampo.Simulator.csproj" -c
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS final
 WORKDIR /app
 COPY --from=build /app .
+USER $APP_UID
 ENTRYPOINT ["dotnet", "FrotaEmCampo.Simulator.dll"]

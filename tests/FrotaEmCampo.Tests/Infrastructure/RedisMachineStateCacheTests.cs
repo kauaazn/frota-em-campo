@@ -68,4 +68,27 @@ public class RedisMachineStateCacheTests : IClassFixture<RedisFixture>
         Assert.Equal(BaseTime.AddMinutes(5), stored!.CollectedAtUtc);
         Assert.Equal(0, stored.Rpm);
     }
+
+    [DockerFact]
+    public async Task SetIfNewerAsync_ConcurrentOutOfOrderWrites_AlwaysRetainsNewest()
+    {
+        var machineId = Guid.NewGuid();
+        var offsets = Enumerable.Range(0, 30).OrderBy(_ => Random.Shared.Next()).ToList();
+
+        var tasks = offsets.Select(min => _sut.SetIfNewerAsync(new MachineLastState
+        {
+            MachineId = machineId,
+            CollectedAtUtc = BaseTime.AddMinutes(min),
+            Rpm = min * 100,
+            FuelLevelPercent = 90 - min,
+            Status = MachineStatus.Operating
+        }));
+
+        await Task.WhenAll(tasks);
+
+        var stored = await _sut.GetAsync(machineId);
+        Assert.NotNull(stored);
+        Assert.Equal(BaseTime.AddMinutes(29), stored!.CollectedAtUtc);
+        Assert.Equal(2900, stored.Rpm);
+    }
 }

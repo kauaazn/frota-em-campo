@@ -5,9 +5,9 @@ namespace FrotaEmCampo.Domain.Rules;
 
 /// <summary>
 /// Computes how many hours a machine spent Operating, Idle and Off during a given day,
-/// from its readings ordered by collection time. Each reading's status is assumed to hold
-/// until the next reading. Periods with no reading at all (no signal, or machine off before
-/// the first/after the last reading of the day) are counted as Off.
+/// from its readings ordered by collection time. Each reading's status holds until the next
+/// reading (or up to the effective end of the day / <c>asOfUtc</c> for an in-progress day).
+/// Periods before the first reading of the day, or after <c>asOfUtc</c>, are counted as Off.
 /// </summary>
 public class UtilizationCalculator
 {
@@ -18,13 +18,19 @@ public class UtilizationCalculator
         _classifier = classifier;
     }
 
-    public UtilizationResult Calculate(DateOnly date, IReadOnlyList<TelemetryReading> readingsForDay)
+    public UtilizationResult Calculate(
+        DateOnly date,
+        IReadOnlyList<TelemetryReading> readingsForDay,
+        DateTime? asOfUtc = null)
     {
         var dayStart = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var dayEnd = dayStart.AddDays(1);
+        var effectiveEnd = asOfUtc is not null && asOfUtc.Value < dayEnd
+            ? (asOfUtc.Value < dayStart ? dayStart : asOfUtc.Value)
+            : dayEnd;
 
         var ordered = readingsForDay
-            .Where(r => r.CollectedAtUtc >= dayStart && r.CollectedAtUtc < dayEnd)
+            .Where(r => r.CollectedAtUtc >= dayStart && r.CollectedAtUtc < effectiveEnd)
             .OrderBy(r => r.CollectedAtUtc)
             .ToList();
 
@@ -50,10 +56,15 @@ public class UtilizationCalculator
 
         for (var i = 0; i < ordered.Count; i++)
         {
-            var intervalEnd = i + 1 < ordered.Count ? ordered[i + 1].CollectedAtUtc : dayEnd;
+            var intervalEnd = i + 1 < ordered.Count ? ordered[i + 1].CollectedAtUtc : effectiveEnd;
             var status = _classifier.Classify(ordered[i].Rpm);
             totals[status] += intervalEnd - cursor;
             cursor = intervalEnd;
+        }
+
+        if (effectiveEnd < dayEnd)
+        {
+            totals[MachineStatus.Off] += dayEnd - effectiveEnd;
         }
 
         return ToResult(date, totals);

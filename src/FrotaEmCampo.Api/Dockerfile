@@ -15,5 +15,6 @@ RUN dotnet publish "src/FrotaEmCampo.Api/FrotaEmCampo.Api.csproj" -c Release -o 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 COPY --from=build /app .
+USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "FrotaEmCampo.Api.dll"]

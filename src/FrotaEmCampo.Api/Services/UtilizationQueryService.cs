@@ -27,7 +27,7 @@ public class UtilizationQueryService : IUtilizationQueryService
             return null;
 
         var readings = await _readingRepository.GetByMachineAndDayAsync(machineId, date, cancellationToken);
-        var result = _calculator.Calculate(date, readings);
+        var result = _calculator.Calculate(date, readings, DateTime.UtcNow);
 
         return new UtilizationDto(
             machineId,

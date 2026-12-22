@@ -31,26 +31,28 @@ public static class MachinesEndpoints
 
         group.MapGet("/{id:guid}/readings", async (
             Guid id,
-            DateTime? from,
-            DateTime? to,
-            int page,
-            int pageSize,
+            DateTimeOffset? from,
+            DateTimeOffset? to,
+            int? page,
+            int? pageSize,
             IReadingsQueryService service,
             CancellationToken cancellationToken) =>
         {
-            page = page <= 0 ? 1 : page;
-            pageSize = pageSize <= 0 ? 50 : pageSize;
+            var currentPage = page is null or <= 0 ? 1 : page.Value;
+            var currentPageSize = pageSize is null or <= 0 ? 50 : pageSize.Value;
+            var fromUtc = from?.UtcDateTime;
+            var toUtc = to?.UtcDateTime;
 
             var errors = new Dictionary<string, string[]>();
-            if (pageSize > 500)
+            if (currentPageSize > 500)
                 errors["pageSize"] = ["pageSize must not exceed 500."];
-            if (from is not null && to is not null && from > to)
+            if (fromUtc is not null && toUtc is not null && fromUtc > toUtc)
                 errors["from"] = ["'from' must not be later than 'to'."];
 
             if (errors.Count > 0)
                 return Results.ValidationProblem(errors);
 
-            var result = await service.GetPagedAsync(id, from, to, page, pageSize, cancellationToken);
+            var result = await service.GetPagedAsync(id, fromUtc, toUtc, currentPage, currentPageSize, cancellationToken);
             return result is null
                 ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Machine not found", detail: $"No machine with id '{id}'.")
                 : Results.Ok(result);

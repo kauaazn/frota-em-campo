@@ -18,11 +18,43 @@ public class FuelAlertRepository : IFuelAlertRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
+    public Task<bool> ExistsForCurrentReadingAsync(Guid currentReadingId, CancellationToken cancellationToken = default) =>
+        _dbContext.FuelAlerts
+            .AsNoTracking()
+            .AnyAsync(a => a.CurrentReadingId == currentReadingId, cancellationToken);
+
     public async Task<IReadOnlyList<FuelAlert>> GetAsync(
         Guid? machineId,
         DateTime? fromUtc,
         DateTime? toUtc,
         CancellationToken cancellationToken = default)
+    {
+        return await BuildQuery(machineId, fromUtc, toUtc)
+            .OrderByDescending(a => a.CurrentCollectedAtUtc)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<PagedResult<FuelAlert>> GetPagedAsync(
+        Guid? machineId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var query = BuildQuery(machineId, fromUtc, toUtc);
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var items = await query
+            .OrderByDescending(a => a.CurrentCollectedAtUtc)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<FuelAlert>(items, totalCount, page, pageSize);
+    }
+
+    private IQueryable<FuelAlert> BuildQuery(Guid? machineId, DateTime? fromUtc, DateTime? toUtc)
     {
         var query = _dbContext.FuelAlerts.AsNoTracking();
 
@@ -35,8 +67,6 @@ public class FuelAlertRepository : IFuelAlertRepository
         if (toUtc is not null)
             query = query.Where(a => a.CurrentCollectedAtUtc <= toUtc.Value);
 
-        return await query
-            .OrderByDescending(a => a.CurrentCollectedAtUtc)
-            .ToListAsync(cancellationToken);
+        return query;
     }
 }

@@ -57,6 +57,43 @@ public class TelemetryReadingRepository : ITelemetryReadingRepository
             .OrderByDescending(r => r.CollectedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<TelemetryReading>> GetWindowBeforeAsync(
+        Guid machineId,
+        DateTime fromUtc,
+        DateTime beforeUtc,
+        CancellationToken cancellationToken = default) =>
+        await _dbContext.Readings
+            .AsNoTracking()
+            .Where(r => r.MachineId == machineId && r.CollectedAtUtc >= fromUtc && r.CollectedAtUtc < beforeUtc)
+            .OrderBy(r => r.CollectedAtUtc)
+            .ToListAsync(cancellationToken);
+
+    public Task<TelemetryReading?> GetLatestAsync(Guid machineId, CancellationToken cancellationToken = default) =>
+        _dbContext.Readings
+            .AsNoTracking()
+            .Where(r => r.MachineId == machineId)
+            .OrderByDescending(r => r.CollectedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<Guid, TelemetryReading>> GetLatestByMachinesAsync(
+        IEnumerable<Guid> machineIds,
+        CancellationToken cancellationToken = default)
+    {
+        var ids = machineIds.Distinct().ToList();
+        if (ids.Count == 0)
+            return new Dictionary<Guid, TelemetryReading>();
+
+        var result = new Dictionary<Guid, TelemetryReading>();
+        foreach (var id in ids)
+        {
+            var latest = await GetLatestAsync(id, cancellationToken);
+            if (latest is not null)
+                result[id] = latest;
+        }
+
+        return result;
+    }
+
     public async Task<PagedResult<TelemetryReading>> GetByMachineAndRangeAsync(
         Guid machineId,
         DateTime? fromUtc,

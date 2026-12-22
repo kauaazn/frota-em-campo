@@ -4,9 +4,11 @@ namespace FrotaEmCampo.Api.Services;
 
 public interface IAlertsQueryService
 {
-    Task<IReadOnlyList<AlertDto>> GetAsync(
+    Task<PagedResponseDto<AlertDto>> GetPagedAsync(
         Guid? machineId,
         DateTime? fromUtc,
         DateTime? toUtc,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken = default);
 }

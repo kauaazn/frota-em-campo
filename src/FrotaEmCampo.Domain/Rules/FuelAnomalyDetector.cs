@@ -20,6 +20,8 @@ public class FuelAnomalyDetector
         _window = window ?? DefaultWindow;
     }
 
+    public TimeSpan Window => _window;
+
     /// <summary>
     /// <paramref name="previous"/> and <paramref name="current"/> must be two readings of the
     /// same machine, already ordered by <see cref="TelemetryReading.CollectedAtUtc"/>.
@@ -37,5 +39,41 @@ public class FuelAnomalyDetector
 
         var drop = previous.FuelLevelPercent - current.FuelLevelPercent;
         return drop > _dropThresholdPercentPoints;
+    }
+
+    /// <summary>
+    /// Evaluates a sliding window of prior readings (within <see cref="Window"/> before
+    /// <paramref name="current"/>) so both abrupt single-tick drops and gradual multi-tick
+    /// drains while the engine remains continuously off (RPM == 0) are detected.
+    /// Returns the peak prior reading that triggers the alert, or null if no anomaly occurred.
+    /// </summary>
+    public TelemetryReading? FindTriggeringReading(
+        IReadOnlyList<TelemetryReading> priorReadings,
+        TelemetryReading current)
+    {
+        if (current.Rpm != 0 || priorReadings.Count == 0)
+            return null;
+
+        TelemetryReading? peak = null;
+
+        foreach (var candidate in priorReadings
+            .Where(r => r.CollectedAtUtc < current.CollectedAtUtc
+                && current.CollectedAtUtc - r.CollectedAtUtc <= _window)
+            .OrderByDescending(r => r.CollectedAtUtc))
+        {
+            // Engine was running at this earlier reading, breaking the continuous stopped span.
+            if (candidate.Rpm != 0)
+                break;
+
+            if (peak is null || candidate.FuelLevelPercent > peak.FuelLevelPercent)
+                peak = candidate;
+        }
+
+        if (peak is null)
+            return null;
+
+        return peak.FuelLevelPercent - current.FuelLevelPercent > _dropThresholdPercentPoints
+            ? peak
+            : null;
     }
 }

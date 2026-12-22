@@ -79,4 +79,15 @@ public class UtilizationCalculatorTests
         Assert.Equal(TimeSpan.FromHours(23), result.Operating);
         Assert.Equal(TimeSpan.FromHours(1), result.Off);
     }
+
+    [Fact]
+    public void Calculate_InProgressDayWithAsOfUtc_DoesNotCountFutureHoursAsOperating()
+    {
+        var readings = new[] { Reading(TimeSpan.FromHours(8), rpm: 1500) };
+
+        var result = _sut.Calculate(Date, readings, asOfUtc: DayStart.AddHours(10));
+
+        Assert.Equal(TimeSpan.FromHours(2), result.Operating);
+        Assert.Equal(TimeSpan.FromHours(22), result.Off);
+    }
 }

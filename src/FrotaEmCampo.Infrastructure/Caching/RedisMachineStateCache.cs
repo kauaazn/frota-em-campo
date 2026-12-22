@@ -8,13 +8,12 @@ namespace FrotaEmCampo.Infrastructure.Caching;
 
 public class RedisMachineStateCache : IMachineStateCache
 {
-    // Compares the new reading's timestamp (ticks) against the stored one and only writes
-    // when it is newer, atomically, so two consumers racing on the same key can't corrupt it.
+    // Stores both timestamp (Unix ms, exact in Lua 5.1 IEEE 754 53-bit double) and JSON payload
+    // inside a SINGLE Redis Hash key so compare-and-set is atomic and Redis Cluster safe (no CROSSSLOT).
     private const string CompareAndSetScript = """
-        local existing = redis.call('GET', KEYS[2])
+        local existing = redis.call('HGET', KEYS[1], 'ts')
         if (existing == false) or (tonumber(ARGV[2]) > tonumber(existing)) then
-            redis.call('SET', KEYS[1], ARGV[1])
-            redis.call('SET', KEYS[2], ARGV[2])
+            redis.call('HSET', KEYS[1], 'state', ARGV[1], 'ts', ARGV[2])
             return 1
         end
         return 0
@@ -32,7 +31,7 @@ public class RedisMachineStateCache : IMachineStateCache
     public async Task<MachineLastState?> GetAsync(Guid machineId, CancellationToken cancellationToken = default)
     {
         var db = _redis.GetDatabase();
-        var value = await db.StringGetAsync(StateKey(machineId));
+        var value = await db.HashGetAsync(StateKey(machineId), "state");
         return value.IsNullOrEmpty ? null : JsonSerializer.Deserialize<MachineLastState>((string)value!);
     }
 
@@ -45,8 +44,10 @@ public class RedisMachineStateCache : IMachineStateCache
             return new Dictionary<Guid, MachineLastState>();
 
         var db = _redis.GetDatabase();
-        var keys = ids.Select(id => (RedisKey)StateKey(id)).ToArray();
-        var values = await db.StringGetAsync(keys);
+        var batch = db.CreateBatch();
+        var tasks = ids.Select(id => batch.HashGetAsync(StateKey(id), "state")).ToArray();
+        batch.Execute();
+        var values = await Task.WhenAll(tasks);
 
         var result = new Dictionary<Guid, MachineLastState>();
         for (var i = 0; i < ids.Count; i++)
@@ -66,17 +67,16 @@ public class RedisMachineStateCache : IMachineStateCache
     {
         var db = _redis.GetDatabase();
         var json = JsonSerializer.Serialize(state);
-        var ticks = state.CollectedAtUtc.Ticks;
+        var utc = DateTime.SpecifyKind(state.CollectedAtUtc.ToUniversalTime(), DateTimeKind.Utc);
+        var unixMs = new DateTimeOffset(utc).ToUnixTimeMilliseconds();
 
         var result = await db.ScriptEvaluateAsync(
             CompareAndSetScript,
-            new RedisKey[] { StateKey(state.MachineId), TimestampKey(state.MachineId) },
-            new RedisValue[] { json, ticks });
+            new RedisKey[] { StateKey(state.MachineId) },
+            new RedisValue[] { json, unixMs });
 
         return (long)result == 1;
     }
 
     private string StateKey(Guid machineId) => $"{_options.KeyPrefix}{machineId}";
-
-    private string TimestampKey(Guid machineId) => $"{StateKey(machineId)}:ts";
 }
